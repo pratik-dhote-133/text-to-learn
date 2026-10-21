@@ -31,6 +31,7 @@ const {
   sendWelcomeEmail,
   sendGoogleWelcomeEmail,
   sendPasswordResetEmail,
+
 } = require('../services/emailService');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -102,10 +103,15 @@ const registerUser = async (req, res) => {
     }
 
     console.log(`[AUTH] Signup successful for: ${email} - awaiting email verification`);
-    res.status(201).json({
+    // In development (no email provider), return raw token for manual verification
+    const devResponse = {
       message:   'Account created! Please check your email to verify your address before signing in.',
       emailSent: emailResult.ok,
-    });
+    };
+    if (!emailResult.ok && process.env.NODE_ENV !== 'production') {
+      devResponse.rawVerificationToken = raw; // expose only in non‑production environments
+    }
+    res.status(201).json(devResponse);
   } catch (error) {
     console.error(`[AUTH] Server Error during signup:`, error);
     res.status(500).json({ message: 'Server Error' });
@@ -136,15 +142,19 @@ const verifyEmail = async (req, res) => {
     user.verifyResendAfter  = null;
     await user.save();
 
-    // Send welcome email - idempotent: only once
-    if (!user.welcomeEmailSent) {
+    // Send first‑login welcome email once (non‑blocking)
+    if (!user.firstLoginEmailSentAt) {
       const emailResult = await sendWelcomeEmail(user.email, user.name);
       if (emailResult.ok) {
-        await User.findByIdAndUpdate(user._id, { welcomeEmailSent: true });
+        await User.findByIdAndUpdate(user._id, {
+          firstLoginEmailSentAt: new Date(),
+          welcomeEmailSent: true,
+        });
       } else {
-        console.warn(`[AUTH] Welcome email failed for ${user.email}:`, emailResult.reason);
+        console.warn(`[AUTH] First‑login welcome email failed for ${user.email}:`, emailResult.reason);
       }
     }
+
 
     console.log(`[AUTH] Email verified for: ${user.email}`);
     res.json({
@@ -251,6 +261,8 @@ const loginUser = async (req, res) => {
     }
 
     console.log(`[AUTH] Login successful for: ${email}`);
+    // Login notification emails disabled – welcome email is sent only once on first login
+
     res.json({
       _id:          user.id,
       name:         user.name,
@@ -347,11 +359,16 @@ const googleAuth = async (req, res) => {
     if (isNewUser && !user.welcomeEmailSent) {
       const emailResult = await sendGoogleWelcomeEmail(user.email, user.name);
       if (emailResult.ok) {
-        await User.findByIdAndUpdate(user._id, { welcomeEmailSent: true });
+        await User.findByIdAndUpdate(user._id, {
+          welcomeEmailSent: true,
+          firstLoginEmailSentAt: new Date(),
+        });
       } else {
         console.warn(`[AUTH] Google welcome email failed for ${user.email}:`, emailResult.reason);
       }
     }
+
+    // No login notification email is sent to avoid duplicate notifications.
 
     res.json({
       _id:          user.id,

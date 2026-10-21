@@ -2,6 +2,7 @@ import { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { API_BASE_URL } from '../utils/api';
+import RecentCourses from '../components/RecentCourses';
 
 const LOADING_STAGES = [
   "Analyzing topic & domain context...",
@@ -133,6 +134,8 @@ const Home = () => {
           </button>
         </div>
       )}
+
+      <RecentCourses />
     </div>
   );
 };

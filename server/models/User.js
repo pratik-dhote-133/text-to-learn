@@ -43,6 +43,9 @@ const userSchema = new mongoose.Schema({
   // ── Welcome-email idempotency ─────────────────────────────────────────────
   // Set to true the first time the welcome email is queued. Never reset.
   welcomeEmailSent: { type: Boolean, default: false },
+  // ── First login email tracking ───────────────────────────────────────────────
+  // Stores timestamp of when the first‑login (welcome) email was sent. Null means not sent yet.
+  firstLoginEmailSentAt: { type: Date, default: null },
 
   // ── Secure password reset ─────────────────────────────────────────────────
   passwordResetToken:   { type: String, default: null }, // bcrypt hash of the raw token

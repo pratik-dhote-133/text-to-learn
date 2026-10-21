@@ -20,7 +20,8 @@ const Sidebar = () => {
         });
         if (res.ok) {
           const data = await res.json();
-          setCourses(data);
+          // API now returns a paginated object; extract the courses array
+          setCourses(data.courses || []);
         } else if (res.status === 401) {
           logout();
           navigate('/login');
@@ -35,7 +36,7 @@ const Sidebar = () => {
     }
   }, [user, logout, navigate]);
 
-  const filteredCourses = courses
+  const filteredCourses = (Array.isArray(courses) ? courses : [])
     .filter(course => 
       course.title.toLowerCase().includes(searchQuery.toLowerCase())
     )

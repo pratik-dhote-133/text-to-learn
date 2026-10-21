@@ -1,9 +1,30 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+const express = require('express');
+const cors = require('cors');
 
-console.log("[ENV LOADED]");
-console.log("[ENV] GEMINI KEY LOADED:", !!process.env.GEMINI_API_KEY);
+// Startup diagnostics – booleans only, no secrets printed
+const hasJwt = !!process.env.JWT_SECRET;
+const hasResend = !!process.env.RESEND_API_KEY;
+const hasEmailFrom = !!process.env.EMAIL_FROM;
+const hasGoogleClient = !!process.env.GOOGLE_CLIENT_ID;
+console.log('[ENV] Diagnostics:', {
+  JWT_SECRET: hasJwt,
+  RESEND_API_KEY: hasResend,
+  EMAIL_FROM: hasEmailFrom,
+  GOOGLE_CLIENT_ID: hasGoogleClient,
+});
+if (!hasJwt) {
+  throw new Error('Missing JWT_SECRET environment variable');
+}
+if (!hasResend) {
+  console.warn('[ENV] RESEND_API_KEY missing – email service will be disabled');
+}
+if (!hasEmailFrom) {
+  console.warn('[ENV] EMAIL_FROM missing – email "from" address not set');
+}
+if (!hasGoogleClient) {
+  console.warn('[ENV] GOOGLE_CLIENT_ID missing – Google auth will fail');
+}
 
 if (!process.env.GEMINI_API_KEY) {
   throw new Error("Missing GEMINI_API_KEY");

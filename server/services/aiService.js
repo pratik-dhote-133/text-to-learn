@@ -31,9 +31,12 @@ const callAI = async (prompt) => {
   if (!ai) throw new Error("AI not initialized");
 
   return queue.add(async () => {
+    const aiStart = Date.now();
     console.log("[AI REQUEST]", prompt.slice(0, 100).replace(/\n/g, ' '));
     const model = ai.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const result = await model.generateContent(prompt);
+    const result = await model.generateContent(prompt, { generationConfig: { maxOutputTokens: 1500 } });
+    const aiDuration = Date.now() - aiStart;
+    console.log("[TIMING] AI request ms:", aiDuration);
     return result.response.text();
   });
 };
