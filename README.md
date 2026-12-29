@@ -186,6 +186,19 @@ When ready to release, push the updated `feature/google-auth` branch; the CI wor
 - **Gemini token limit** – `maxOutputTokens: 1500` works for current curriculum size; extremely large topics may truncate.
 - **Rate limiting** – per‑user generation is limited to 5 requests per hour (configurable in `rateLimiter.js`).
 - **No refresh token flow** – JWTs are short‑lived; users must log in again after expiry.
+### 7. JWT-Based Authentication, Google Sign-In, and Protected API Routes
+
+The application implements secure authentication using a combination of traditional email/password login and Google Sign-In, with JSON Web Tokens (JWT) for authenticated API access.
+
+Authentication includes:
+
+- **Email/Password Authentication:** User passwords are securely hashed using `bcryptjs`.
+- **Google Sign-In:** Integrates Google OAuth authentication to allow users to sign in with their Google accounts.
+- **JWT Authentication:** Uses `jsonwebtoken` to generate and verify tokens for authenticated sessions.
+- **Protected API Routes:** Uses Bearer tokens to authenticate requests to protected backend endpoints.
+- **Frontend Authentication State:** Stores authentication information locally and attaches the JWT to protected API requests.
+
+The backend verifies Google ID tokens before issuing application JWTs, enabling authenticated access to protected resources.
 
 ---
 
