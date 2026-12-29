@@ -1,4 +1,6 @@
 const Course = require('../models/Course');
+const User = require('../models/User');
+const GuestDevice = require('../models/GuestDevice');
 const aiService = require('../services/aiService');
 const youtubeService = require('../services/youtubeService');
 
@@ -42,6 +44,8 @@ const generateCourse = async (req, res) => {
   generationMap.set(lockKey, now);
 
   const overallStart = Date.now();
+  let guestDeviceSlotReserved = false;
+  let guestUserSlotReserved = false;
   try {
     // Basic validation: non-empty after trim
     if (!topic || typeof topic !== 'string' || topic.trim().length < 3) {
@@ -62,6 +66,41 @@ const generateCourse = async (req, res) => {
     }
     // Preserve original topic for downstream processing (including punctuation)
     req.body.topic = trimmed;
+
+    // Atomic concurrency-safe 2-course limit per device (with legacy per-user fallback)
+    if (req.user.authProvider === 'guest') {
+      if (req.user.guestDeviceHash) {
+        const updatedDevice = await GuestDevice.findOneAndUpdate(
+          { deviceHash: req.user.guestDeviceHash, coursesGenerated: { $lt: 2 } },
+          { $inc: { coursesGenerated: 1 }, $set: { lastSeenAt: new Date() } },
+          { new: true }
+        );
+        if (!updatedDevice) {
+          return res.status(403).json({
+            error: 'Guest users can generate a maximum of 2 courses per device. Please sign up for a free account to continue.',
+            guestLimitReached: true,
+          });
+        }
+        guestDeviceSlotReserved = true;
+        await User.updateOne(
+          { _id: req.user._id },
+          { $set: { guestCoursesGenerated: updatedDevice.coursesGenerated } }
+        ).catch((syncErr) => console.error('[GUEST QUOTA SYNC ERROR]', syncErr));
+      } else {
+        const updatedGuest = await User.findOneAndUpdate(
+          { _id: req.user._id, authProvider: 'guest', guestCoursesGenerated: { $lt: 2 } },
+          { $inc: { guestCoursesGenerated: 1 } },
+          { new: true }
+        );
+        if (!updatedGuest) {
+          return res.status(403).json({
+            error: 'Guest users can generate a maximum of 2 courses. Please sign up for a free account to continue.',
+            guestLimitReached: true,
+          });
+        }
+        guestUserSlotReserved = true;
+      }
+    }
 
     console.log('[COURSE GENERATION START]', trimmed);
     const aiStart = Date.now();
@@ -154,6 +193,27 @@ const generateCourse = async (req, res) => {
     return res.status(201).json(course);
 
   } catch (err) {
+    if (guestDeviceSlotReserved) {
+      const rolledBack = await GuestDevice.findOneAndUpdate(
+        { deviceHash: req.user.guestDeviceHash, coursesGenerated: { $gt: 0 } },
+        { $inc: { coursesGenerated: -1 } },
+        { new: true }
+      ).catch((rollbackErr) => {
+        console.error('[GUEST DEVICE QUOTA ROLLBACK ERROR]', rollbackErr);
+        return null;
+      });
+      if (rolledBack) {
+        await User.updateOne(
+          { _id: req.user._id },
+          { $set: { guestCoursesGenerated: rolledBack.coursesGenerated } }
+        ).catch((syncErr) => console.error('[GUEST QUOTA SYNC ERROR]', syncErr));
+      }
+    } else if (guestUserSlotReserved) {
+      await User.updateOne(
+        { _id: req.user._id, authProvider: 'guest', guestCoursesGenerated: { $gt: 0 } },
+        { $inc: { guestCoursesGenerated: -1 } }
+      ).catch((rollbackErr) => console.error('[GUEST QUOTA ROLLBACK ERROR]', rollbackErr));
+    }
     return sendSafeError(res, err);
   } finally {
     // Release lock regardless of outcome
@@ -240,8 +300,11 @@ const getYoutubeVideo = async (req, res) => {
     let usedVideoIds = [];
     let course = null;
     if (courseId && courseId !== "undefined") {
-      course = await Course.findById(courseId);
-      if (course && course.usedVideoIds) {
+      course = await Course.findOne({ _id: courseId, userId: req.user._id });
+      if (!course) {
+        return res.status(404).json({ error: 'Course not found' });
+      }
+      if (course.usedVideoIds) {
         usedVideoIds = course.usedVideoIds;
       }
     }
@@ -300,8 +363,44 @@ const getCourses = async (req, res) => {
       .limit(limitNum)
       .select('-__v');
     const total = await Course.countDocuments(filter);
-    res.json({ total, page: pageNum, limit: limitNum, courses });
+    let guestCoursesGenerated;
+    if (req.user.authProvider === 'guest') {
+      if (req.user.guestDeviceHash) {
+        const device = await GuestDevice.findOne({ deviceHash: req.user.guestDeviceHash }).select('coursesGenerated');
+        guestCoursesGenerated = device ? device.coursesGenerated : (req.user.guestCoursesGenerated || 0);
+      } else {
+        guestCoursesGenerated = req.user.guestCoursesGenerated || 0;
+      }
+    }
+    res.json({
+      total,
+      page: pageNum,
+      limit: limitNum,
+      courses,
+      ...(guestCoursesGenerated !== undefined ? { guestCoursesGenerated } : {}),
+    });
   } catch (err) {
+    if (guestDeviceSlotReserved) {
+      const rolledBack = await GuestDevice.findOneAndUpdate(
+        { deviceHash: req.user.guestDeviceHash, coursesGenerated: { $gt: 0 } },
+        { $inc: { coursesGenerated: -1 } },
+        { new: true }
+      ).catch((rollbackErr) => {
+        console.error('[GUEST DEVICE QUOTA ROLLBACK ERROR]', rollbackErr);
+        return null;
+      });
+      if (rolledBack) {
+        await User.updateOne(
+          { _id: req.user._id },
+          { $set: { guestCoursesGenerated: rolledBack.coursesGenerated } }
+        ).catch((syncErr) => console.error('[GUEST QUOTA SYNC ERROR]', syncErr));
+      }
+    } else if (guestUserSlotReserved) {
+      await User.updateOne(
+        { _id: req.user._id, authProvider: 'guest', guestCoursesGenerated: { $gt: 0 } },
+        { $inc: { guestCoursesGenerated: -1 } }
+      ).catch((rollbackErr) => console.error('[GUEST QUOTA ROLLBACK ERROR]', rollbackErr));
+    }
     return sendSafeError(res, err);
   }
 };
@@ -312,6 +411,27 @@ const getCourseDetails = async (req, res) => {
     if (!course) return res.status(404).json({ error: 'Course not found' });
     return res.json(course);
   } catch (err) {
+    if (guestDeviceSlotReserved) {
+      const rolledBack = await GuestDevice.findOneAndUpdate(
+        { deviceHash: req.user.guestDeviceHash, coursesGenerated: { $gt: 0 } },
+        { $inc: { coursesGenerated: -1 } },
+        { new: true }
+      ).catch((rollbackErr) => {
+        console.error('[GUEST DEVICE QUOTA ROLLBACK ERROR]', rollbackErr);
+        return null;
+      });
+      if (rolledBack) {
+        await User.updateOne(
+          { _id: req.user._id },
+          { $set: { guestCoursesGenerated: rolledBack.coursesGenerated } }
+        ).catch((syncErr) => console.error('[GUEST QUOTA SYNC ERROR]', syncErr));
+      }
+    } else if (guestUserSlotReserved) {
+      await User.updateOne(
+        { _id: req.user._id, authProvider: 'guest', guestCoursesGenerated: { $gt: 0 } },
+        { $inc: { guestCoursesGenerated: -1 } }
+      ).catch((rollbackErr) => console.error('[GUEST QUOTA ROLLBACK ERROR]', rollbackErr));
+    }
     return sendSafeError(res, err);
   }
 };
@@ -345,6 +465,27 @@ const markLessonComplete = async (req, res) => {
 
     return res.json({ success: true, completedLessons: course.completedLessons });
   } catch (err) {
+    if (guestDeviceSlotReserved) {
+      const rolledBack = await GuestDevice.findOneAndUpdate(
+        { deviceHash: req.user.guestDeviceHash, coursesGenerated: { $gt: 0 } },
+        { $inc: { coursesGenerated: -1 } },
+        { new: true }
+      ).catch((rollbackErr) => {
+        console.error('[GUEST DEVICE QUOTA ROLLBACK ERROR]', rollbackErr);
+        return null;
+      });
+      if (rolledBack) {
+        await User.updateOne(
+          { _id: req.user._id },
+          { $set: { guestCoursesGenerated: rolledBack.coursesGenerated } }
+        ).catch((syncErr) => console.error('[GUEST QUOTA SYNC ERROR]', syncErr));
+      }
+    } else if (guestUserSlotReserved) {
+      await User.updateOne(
+        { _id: req.user._id, authProvider: 'guest', guestCoursesGenerated: { $gt: 0 } },
+        { $inc: { guestCoursesGenerated: -1 } }
+      ).catch((rollbackErr) => console.error('[GUEST QUOTA ROLLBACK ERROR]', rollbackErr));
+    }
     return sendSafeError(res, err);
   }
 };
@@ -378,6 +519,27 @@ const submitQuizScore = async (req, res) => {
 
     return res.json({ success: true, quizScores: course.quizScores });
   } catch (err) {
+    if (guestDeviceSlotReserved) {
+      const rolledBack = await GuestDevice.findOneAndUpdate(
+        { deviceHash: req.user.guestDeviceHash, coursesGenerated: { $gt: 0 } },
+        { $inc: { coursesGenerated: -1 } },
+        { new: true }
+      ).catch((rollbackErr) => {
+        console.error('[GUEST DEVICE QUOTA ROLLBACK ERROR]', rollbackErr);
+        return null;
+      });
+      if (rolledBack) {
+        await User.updateOne(
+          { _id: req.user._id },
+          { $set: { guestCoursesGenerated: rolledBack.coursesGenerated } }
+        ).catch((syncErr) => console.error('[GUEST QUOTA SYNC ERROR]', syncErr));
+      }
+    } else if (guestUserSlotReserved) {
+      await User.updateOne(
+        { _id: req.user._id, authProvider: 'guest', guestCoursesGenerated: { $gt: 0 } },
+        { $inc: { guestCoursesGenerated: -1 } }
+      ).catch((rollbackErr) => console.error('[GUEST QUOTA ROLLBACK ERROR]', rollbackErr));
+    }
     return sendSafeError(res, err);
   }
 };

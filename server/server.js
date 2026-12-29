@@ -30,16 +30,32 @@ if (!process.env.GEMINI_API_KEY) {
   throw new Error("Missing GEMINI_API_KEY");
 }
 const connectDB = require("./config/db");
+const { startGuestCleanup } = require("./services/guestCleanup");
 
 const authRoutes = require("./routes/authRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const debugRoutes = require("./routes/debugRoutes");
 
 const app = express();
+app.set('trust proxy', 1);
 
 connectDB();
+startGuestCleanup();
 
-app.use(cors());
+const allowedOrigins = [
+  process.env.FRONTEND_URL ? process.env.FRONTEND_URL.replace(/\/$/, '') : null,
+  'http://localhost:5173',
+].filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+}));
 app.use(express.json());
 
 app.get("/", (req, res) => {

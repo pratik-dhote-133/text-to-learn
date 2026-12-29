@@ -15,6 +15,16 @@ const generateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// IP-based rate limiter for public guest-session creation.
+const guestAuthLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10, // limit each IP to 10 guest sessions per hour
+  message: { message: 'Too many guest sessions created from this IP. Please try again later or sign up.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 module.exports = {
   generateLimiter,
+  guestAuthLimiter,
 };

@@ -26,6 +26,11 @@ const protect = async (req, res, next) => {
         return res.status(401).json({ message: 'Not authorized, user not found' });
       }
 
+      // Reject expired guest sessions
+      if (req.user.authProvider === 'guest' && req.user.guestExpiresAt && req.user.guestExpiresAt <= new Date()) {
+        return res.status(401).json({ message: 'Guest session expired. Please start a new guest session or sign up.' });
+      }
+
       // Local accounts must have a verified email before accessing protected routes.
       // Google accounts and pre-migration local accounts have isEmailVerified = true by default.
       if (req.user.authProvider === 'local' && !req.user.isEmailVerified) {

@@ -28,9 +28,14 @@ const userSchema = new mongoose.Schema({
   picture:  { type: String, default: null },
   authProvider: {
     type: String,
-    enum: ['local', 'google'],
+    enum: ['local', 'google', 'guest'],
     default: 'local'
   },
+
+  // ── Guest session fields ──────────────────────────────────────────────────
+  guestDeviceHash:       { type: String, default: null, index: true },
+  guestCoursesGenerated: { type: Number, default: 0 },
+  guestExpiresAt:        { type: Date, default: null, index: true },
 
   // ── Email verification (local accounts only) ──────────────────────────────
   // Default true for existing users so they aren't locked out after this migration.

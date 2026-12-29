@@ -30,6 +30,7 @@ const Signup = () => {
   const [googleError, setGoogleError] = useState('');
   const [loading, setLoading]         = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [guestLoading, setGuestLoading]   = useState(false);
   // After successful registration, show the "check your email" screen
   const [registered, setRegistered]   = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
@@ -122,6 +123,31 @@ const Signup = () => {
   const handleGoogleError = () => {
     setGoogleError('Google Sign-Up was cancelled or failed. Please try again.');
     setGoogleLoading(false);
+  };
+
+  // ── Guest session ─────────────────────────────────────────────────────────
+  const handleGuestLogin = async () => {
+    if (guestLoading || loading || googleLoading) return;
+    setError('');
+    setGoogleError('');
+    setGuestLoading(true);
+    try {
+      const res  = await fetch(`${API_BASE_URL}/api/auth/guest`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok) {
+        login(data);
+        navigate('/');
+      } else {
+        setError(data.message || 'Unable to start guest session. Please try again.');
+      }
+    } catch {
+      setError('A network error occurred. Please try again.');
+    } finally {
+      setGuestLoading(false);
+    }
   };
 
   // ── "Check your email" screen ─────────────────────────────────────────────
@@ -312,6 +338,21 @@ const Signup = () => {
         <p className="auth-switch">
           Already have an account? <Link to="/login">Sign in</Link>
         </p>
+
+        <div className="auth-divider" style={{ margin: '1rem 0' }}>
+          <span>or explore first</span>
+        </div>
+
+        <button
+          id="signup-continue-as-guest"
+          type="button"
+          className="btn-outline auth-submit-btn"
+          onClick={handleGuestLogin}
+          disabled={guestLoading || loading || googleLoading}
+          style={{ width: '100%' }}
+        >
+          {guestLoading ? 'Starting guest session…' : 'Continue as Guest (2 free courses)'}
+        </button>
       </div>
     </div>
   );

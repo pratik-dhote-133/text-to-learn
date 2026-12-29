@@ -2,9 +2,12 @@ import { createContext, useState, useEffect } from 'react';
 
 export const AuthContext = createContext();
 
+export const MAX_GUEST_COURSES = 2;
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [guestCourseCount, setGuestCourseCount] = useState(0);
 
   useEffect(() => {
     // Check if user is logged in
@@ -14,6 +17,9 @@ export const AuthProvider = ({ children }) => {
         const parsed = JSON.parse(userInfo);
         if (parsed && parsed.token && typeof parsed.token === 'string') {
           setUser(parsed);
+          if (typeof parsed.guestCoursesGenerated === 'number') {
+            setGuestCourseCount(parsed.guestCoursesGenerated);
+          }
         } else {
           localStorage.removeItem('userInfo');
         }
@@ -26,16 +32,20 @@ export const AuthProvider = ({ children }) => {
 
   const login = (userData) => {
     setUser(userData);
+    setGuestCourseCount(typeof userData?.guestCoursesGenerated === 'number' ? userData.guestCoursesGenerated : 0);
     localStorage.setItem('userInfo', JSON.stringify(userData));
   };
 
   const logout = () => {
     setUser(null);
+    setGuestCourseCount(0);
     localStorage.removeItem('userInfo');
   };
 
+  const isGuest = user?.authProvider === 'guest' || Boolean(user?.isGuest);
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, isGuest, guestCourseCount, setGuestCourseCount }}>
       {children}
     </AuthContext.Provider>
   );

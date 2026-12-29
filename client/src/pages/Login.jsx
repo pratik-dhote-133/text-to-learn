@@ -29,6 +29,7 @@ const Login = () => {
   const [googleError, setGoogleError]           = useState('');
   const [loading, setLoading]                   = useState(false);
   const [googleLoading, setGoogleLoading]       = useState(false);
+  const [guestLoading, setGuestLoading]         = useState(false);
   // Unverified-email state
   const [needsVerification, setNeedsVerification] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail]     = useState('');
@@ -122,6 +123,32 @@ const Login = () => {
   const handleGoogleError = () => {
     setGoogleError('Google Sign-In was cancelled or failed. Please try again.');
     setGoogleLoading(false);
+  };
+
+  // ── Guest session ─────────────────────────────────────────────────────────
+  const handleGuestLogin = async () => {
+    if (guestLoading || loading || googleLoading) return;
+    setError('');
+    setGoogleError('');
+    setNeedsVerification(false);
+    setGuestLoading(true);
+    try {
+      const res  = await fetch(`${API_BASE_URL}/api/auth/guest`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (res.ok) {
+        login(data);
+        navigate('/');
+      } else {
+        setError(data.message || 'Unable to start guest session. Please try again.');
+      }
+    } catch {
+      setError('A network error occurred. Please try again.');
+    } finally {
+      setGuestLoading(false);
+    }
   };
 
   return (
@@ -271,6 +298,21 @@ const Login = () => {
         <p className="auth-switch">
           Don&apos;t have an account? <Link to="/signup">Create one</Link>
         </p>
+
+        <div className="auth-divider" style={{ margin: '1rem 0' }}>
+          <span>or explore first</span>
+        </div>
+
+        <button
+          id="continue-as-guest"
+          type="button"
+          className="btn-outline auth-submit-btn"
+          onClick={handleGuestLogin}
+          disabled={guestLoading || loading || googleLoading}
+          style={{ width: '100%' }}
+        >
+          {guestLoading ? 'Starting guest session…' : 'Continue as Guest (2 free courses)'}
+        </button>
       </div>
     </div>
   );
