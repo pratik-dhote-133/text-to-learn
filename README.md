@@ -1,130 +1,191 @@
-# Text-to-Learn: AI-Powered Course Generator
+# Text-to-Learn: AI‑Powered Course Generator
 
-**Text-to-Learn** is a full-stack, AI-driven learning platform that transforms any learning topic into a structured, interactive curriculum.
-
-Users can enter a topic such as **React, Data Structures, Dynamic Programming, CSS Flexbox, Machine Learning, Photography, or Culinary Arts**, and the platform generates a progressive learning experience consisting of modules, lessons, practical examples, knowledge-check MCQs, YouTube tutorials, progress tracking, and a visual learning roadmap.
-
-The platform uses **Google Gemini 2.5 Flash** for AI-powered curriculum and lesson generation, **YouTube Data API v3** for educational video discovery, **MongoDB Atlas** for persistent data storage, and a React-based interactive roadmap for course navigation and progress visualization.
+**Text-to-Learn** is a full‑stack, AI‑driven learning platform that turns any topic you provide into a structured, interactive curriculum. The system generates a multi‑module course, lesson content, YouTube video suggestions, quizzes, and tracks your progress.
 
 ---
 
 ## Key Features
 
-### 1. Dynamic Topic-Aware Curriculum Generation
-
-Converts a user's input topic into a structured curriculum containing:
-
-- 4 learning modules
-- 4 lessons per module
-- Progressive topic coverage
-- A final assessment module
-
-The curriculum is generated dynamically based on the requested topic rather than relying on a fixed course structure.
-
-Example topics include:
-
-- React
-- Dynamic Programming
-- CSS Flexbox
-- Machine Learning
-- Data Structures
-- Photography
-- Culinary Arts
+- **AI‑generated curriculum** – 4 modules with 4 lessons each, plus a final assessment, generated on‑demand via Google Gemini.
+- **Progress tracking** – lesson completion, quiz scores, and overall course progress persisted per user.
+- **Google OAuth & JWT auth** – secure authentication with email/password and Google Sign‑In.
+- **YouTube integration** – relevant educational videos are fetched automatically for each lesson.
+- **Responsive UI** – built with React + Vite, includes a visual learning roadmap and printable PDF export.
+- **Rate‑limiting & concurrency locks** – protects AI usage and prevents duplicate generation requests.
 
 ---
 
-### 2. Interactive Visual Learning Roadmap
+## Tech Stack
 
-The course interface includes an interactive visual roadmap implemented using:
-
-- `LearningRoadmap.jsx`
-- React
-- CSS
-- `html-to-image`
-
-The roadmap provides:
-
-- Module navigation
-- Expand/collapse module sections
-- Lesson completion status
-- Course progress visualization
-- Active lesson highlighting
-- Interactive lesson nodes
-- High-resolution PNG roadmap export
+| Layer | Technology |
+|-------|-------------|
+| Frontend | **React**, **Vite**, **Vanilla CSS**, **Prism** for code highlighting |
+| Backend | **Node.js**, **Express**, **MongoDB Atlas**, **Mongoose**, **JSON Web Tokens**, **Google OAuth** |
+| AI | **Google Gemini 2.5 Flash** (via `@google/generative-ai`) |
+| Video | **YouTube Data API v3** |
+| Email | **Resend** (transactional email service) |
+| Dev tools | **Jest**, **Supertest**, **GitHub Actions CI**, **Vercel** (frontend), **Render** (backend) |
 
 ---
 
-### 3. On-Demand AI Lesson Generation
+## Repository Structure
 
-Lessons are generated on demand using Google Gemini.
-
-Each lesson can contain:
-
-- Beginner-friendly explanations
-- Learning objectives
-- Practical examples
-- Syntax-highlighted code blocks for technical topics
-- Interview Tips
-- Common Mistakes
-- Best Practices
-- Pro Tips
-- Scenario-based MCQs
-
-Technical code examples are rendered using **Prism Syntax Highlighter**.
-
----
-
-### 4. Semantic YouTube Video Integration
-
-The backend integrates with the **YouTube Data API v3** to find relevant educational videos.
-
-The application uses a filtering and scoring approach to improve video relevance by considering factors such as:
-
-- Topic relevance
-- Video title and description
-- Educational content
-- Video duration
-- Channel relevance
-- Exclusion of Shorts
-- Exclusion of music, memes, and reaction-oriented content
-
-The selected videos are displayed inside lessons using a responsive 16:9 video player.
+```text
+text-to-learn/
+├─ client/                 # React + Vite frontend
+│  ├─ src/
+│  │  ├─ components/      # UI components (Sidebar, LessonRenderer, etc.)
+│  │  ├─ context/         # AuthContext
+│  │  ├─ pages/           # Home, CoursePage, ModulePage, LessonPage, Login, Signup, ForgotPassword
+│  │  ├─ utils/api.js     # API helper with base URL
+│  │  └─ ...
+│  ├─ vite.config.js
+│  └─ package.json
+├─ server/                 # Express backend
+│  ├─ config/db.js        # MongoDB connection
+│  ├─ controllers/        # authController.js, courseController.js
+│  ├─ middleware/         # authMiddleware.js, rateLimiter.js
+│  ├─ models/             # User.js, Course.js
+│  ├─ routes/             # authRoutes.js, courseRoutes.js, debugRoutes.js
+│  ├─ services/           # aiService.js, youtubeService.js, emailService.js
+│  └─ server.js
+├─ .github/workflows/ci.yml
+├─ .gitignore
+└─ README.md
+```
 
 ---
 
-### 5. Print-Optimized PDF Export
+## Prerequisites & Local Setup
 
-The application uses the browser's native **Print-to-PDF** workflow through `window.print()`.
+1. **Node.js** (v20 or later) & **npm**
+2. **MongoDB Atlas** account (free tier is fine)
+3. **Google Gemini API key**
+4. **YouTube Data API key**
+5. **Google OAuth client ID** (for Google Sign‑In)
+6. **Resend API key** (for verification/welcome emails)
 
-Dedicated `@media print` styles transform the application into a print-friendly document layout.
+### Environment Variables
+Create a `server/.env` (backend) and `client/.env` (frontend) based on the following templates. **Do not commit these files** – they are ignored by `.gitignore`.
 
-The print stylesheet provides:
+#### Backend (`server/.env`)
+```
+PORT=3000
+JWT_SECRET=<your‑jwt‑secret>
+GEMINI_API_KEY=<google‑gemini‑api‑key>
+YOUTUBE_API_KEY=<youtube‑data‑api‑key>
+GOOGLE_CLIENT_ID=<google‑oauth‑client‑id>
+RESEND_API_KEY=<resend‑api‑key>
+EMAIL_FROM=onboarding@resend.dev   # must be a verified domain for Resend
+FRONTEND_URL=http://localhost:5173
+MONGODB_URI=<mongodb‑connection‑string>
+```
 
-- White document background
-- Black readable text
-- Formatted callouts
-- Formatted code blocks
-- Print-friendly spacing
-- Removal of unnecessary dashboard elements
-- Prevention of clipped lesson content
+#### Frontend (`client/.env`)
+```
+VITE_API_BASE_URL=http://localhost:3000   # backend URL for local dev
+```
 
 ---
 
-### 6. Progress Tracking and Quiz Scoring
+## Configuration Details
 
-User learning progress is persisted in MongoDB.
-
-The system tracks:
-
-- Completed lessons
-- Course progress
-- Quiz scores
-- User-specific course data
-
-Progress is associated with authenticated users and persists across sessions.
+- **MongoDB** – update `MONGODB_URI` with your Atlas connection string. The `User` and `Course` schemas are defined in `server/models/`.
+- **Gemini** – the AI service lives in `server/services/aiService.js`. `maxOutputTokens` is set to `1500` to allow full course structures.
+- **Google OAuth** – `authController.googleAuth` verifies the ID token using `google-auth-library`.
+- **Resend** – email templates are in `server/services/emailService.js`. In development, if `RESEND_API_KEY` is missing, the registration endpoint returns a `rawVerificationToken` to allow manual verification.
 
 ---
 
+## Running the Project Locally
+
+```bash
+# Clone the repo
+git clone https://github.com/pratik-dhote-133/text-to-learn.git
+cd text-to-learn
+
+# Backend setup
+cd server
+npm install
+# copy .env.example → .env and fill in the variables
+npm run dev   # starts server on http://localhost:3000
+
+# Frontend setup (in a new terminal)
+cd ../client
+npm install
+# copy .env.example → .env and set VITE_API_BASE_URL
+npm run dev   # starts Vite dev server on http://localhost:5173
+```
+
+Visit `http://localhost:5173` to interact with the app.
+
+---
+
+## Testing & Building
+
+### Backend tests
+```bash
+cd server
+npm test   # runs Jest/Supertest suite
+```
+
+### Frontend production build
+```bash
+cd ../client
+npm run build   # creates ./dist (Vite) ready for Vercel
+```
+
+---
+
+## API Documentation
+
+All routes are prefixed with `/api`.
+
+### Auth Routes (`/api/auth`)
+| Method | Path | Description | Auth |
+|--------|------|-------------|------|
+| `POST` | `/register` | Register a new local account (email verification sent) | Public |
+| `GET`  | `/verify-email/:token` | Verify email using token returned during dev fallback or from Resend email | Public |
+| `POST` | `/resend-verification` | Request a new verification email (rate‑limited) | Public |
+| `POST` | `/login` | Email/password login – only works after verification | Public |
+| `POST` | `/google` | Google OAuth login – receives Google ID token | Public |
+| `POST` | `/forgot-password` | Initiate password‑reset flow (email sent) | Public |
+| `POST` | `/reset-password/:token` | Reset password using token | Public |
+| `GET`  | `/me` | Get current authenticated user | **Protected** |
+
+### Course Routes (`/api/courses`)
+| Method | Path | Description | Auth |
+|--------|------|-------------|------|
+| `POST` | `/generate` | Generate a new course for a given `topic` (AI request) | **Protected** |
+| `GET`  | `/` | List recent courses for the signed‑in user (paginated) | **Protected** |
+| `GET`  | `/:id` | Get full course details (modules & lessons) | **Protected** |
+| `POST` | `/generate-lesson/:courseId/:moduleIndex/:lessonIndex` | Generate a specific lesson on demand | **Protected** |
+| `PUT`  | `/complete/:courseId/:moduleIndex/:lessonIndex` | Mark a lesson as completed (updates progress) | **Protected** |
+| `GET`  | `/progress/:courseId` | Retrieve progress data for a course | **Protected** |
+
+All protected routes require an `Authorization: Bearer <jwt>` header.
+
+---
+
+## Deployment
+
+- **Frontend** – hosted on **Vercel**. The project is configured to deploy from the `feature/google-auth` branch (or `main` after merge). Environment variable `VITE_API_BASE_URL` should point to the backend URL.
+- **Backend** – hosted on **Render**. The service builds the `server/` directory and runs `node server.js`. Set the same environment variables as in the local `.env` (except `PORT` which Render provides).
+
+Current live deployments:
+- Frontend: https://text-to-learn-five.vercel.app/
+- Backend: https://text-to-learn-api-dm45.onrender.com/
+
+When ready to release, push the updated `feature/google-auth` branch; the CI workflow will run tests, and Vercel/Render will automatically redeploy from the updated branch.
+
+---
+
+## Known Limitations
+
+- **Resend testing‑domain restriction** – when using Resend’s free onboarding domain, verification emails can only be sent to the address specified in `EMAIL_FROM`. In development we expose a raw token when the provider fails.
+- **Gemini token limit** – `maxOutputTokens: 1500` works for current curriculum size; extremely large topics may truncate.
+- **Rate limiting** – per‑user generation is limited to 5 requests per hour (configurable in `rateLimiter.js`).
+- **No refresh token flow** – JWTs are short‑lived; users must log in again after expiry.
 ### 7. JWT-Based Authentication, Google Sign-In, and Protected API Routes
 
 The application implements secure authentication using a combination of traditional email/password login and Google Sign-In, with JSON Web Tokens (JWT) for authenticated API access.
@@ -141,73 +202,15 @@ The backend verifies Google ID tokens before issuing application JWTs, enabling 
 
 ---
 
-## 🏗️ System Architecture
+## Contributing
 
-Text-to-Learn follows a full-stack architecture where the React frontend communicates with a Node.js/Express backend. The backend handles authentication, course generation, lesson generation, progress tracking, and integrations with Google Gemini and the YouTube Data API. MongoDB Atlas is used for persistent storage.
+Contributions are welcome! Please fork the repository, create a feature branch, and submit a pull request. Ensure that:
+- All new code is covered by tests.
+- Linting passes (`npm run lint`).
+- The CI workflow succeeds.
 
-The architecture diagram was generated using **[Archify](https://github.com/tt-a1i/archify)** by analyzing the actual project codebase to document the relationships between the application's components.
+---
 
-![Text-to-Learn System Architecture](docs/architecture.png)
+## License
 
-### Repository Directory Structure
-
-```text
-Text-to-Learn/
-
-│
-├── client/                         # React + Vite Frontend
-│   │
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── Layout.jsx
-│   │   │   ├── Sidebar.jsx
-│   │   │   ├── LessonRenderer.jsx
-│   │   │   └── LearningRoadmap.jsx
-│   │   │
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx
-│   │   │
-│   │   ├── pages/
-│   │   │   ├── Home.jsx
-│   │   │   ├── CoursePage.jsx
-│   │   │   ├── ModulePage.jsx
-│   │   │   ├── LessonPage.jsx
-│   │   │   ├── Login.jsx
-│   │   │   ├── Signup.jsx
-│   │   │   └── ForgotPassword.jsx
-│   │   │
-│   │   └── utils/
-│   │       └── api.js
-│   │
-│   ├── index.css
-│   ├── App.jsx
-│   ├── main.jsx
-│   ├── package.json
-│   └── vite.config.js
-│
-└── server/                         # Node.js + Express Backend
-    │
-    ├── config/
-    │   └── db.js
-    │
-    ├── controllers/
-    │   ├── authController.js
-    │   └── courseController.js
-    │
-    ├── middleware/
-    │   └── authMiddleware.js
-    │
-    ├── models/
-    │   ├── User.js
-    │   └── Course.js
-    │
-    ├── routes/
-    │   ├── authRoutes.js
-    │   ├── courseRoutes.js
-    │   └── debugRoutes.js
-    │
-    └── services/
-        ├── aiService.js
-        ├── youtubeService.js
-        └── domainRoadmaps.js
-```
+MIT © 2024‑2026 Pratik Dhote

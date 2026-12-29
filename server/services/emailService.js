@@ -61,7 +61,14 @@ async function sendEmail({ to, subject, html, text }) {
 
     // Resend SDK returns { data: { id }, error: null } on success
     if (result.error) {
-      console.error('[EMAIL] Resend API error:', result.error.message || result.error);
+      // Detect Resend testing‑domain restriction (HTTP 403) and surface a clearer message
+      const status = result.error.status || result.error.statusCode;
+      const isDomainRestriction = status === 403 && /testing domain restriction/i.test(result.error.message || '');
+      if (isDomainRestriction) {
+        console.error('[EMAIL] Resend domain restriction: testing address can only send to your own email. Update EMAIL_FROM to a verified domain.', result.error.message);
+      } else {
+        console.error('[EMAIL] Resend API error:', result.error.message || result.error);
+      }
       return { ok: false, reason: result.error.message || 'Unknown provider error' };
     }
 
@@ -234,10 +241,26 @@ async function sendPasswordResetEmail(to, name, token) {
   return sendEmail({ to, subject: `Reset your password — ${APP_NAME}`, html, text });
 }
 
+async function sendLoginNotificationEmail(to, name, ip) {
+  const loginTime = new Date().toLocaleString();
+  const ipInfo = ip ? `IP address: ${ip}<br/>` : '';
+  const html = wrapHtml('New login to ' + APP_NAME, `
+    <p>Hi <strong>${name}</strong>,</p>
+    <p>We noticed a successful login to your ${APP_NAME} account.</p>
+    <p>${ipInfo}Login time: ${loginTime}</p>
+    <p>If this was you, you can safely ignore this email. If you suspect any unauthorized activity, please reset your password immediately.</p>
+    <a href="${FRONTEND_URL}/reset-password" class="btn">Reset Password</a>
+    <p class="note">If you did not sign in, consider securing your account.</p>
+  `);
+  const text = `Hi ${name},\n\nA login to your ${APP_NAME} account was detected.\n${ip ? `IP address: ${ip}\n` : ''}Login time: ${loginTime}\n\nIf this was you, you can ignore this message. Otherwise, reset your password: ${FRONTEND_URL}/reset-password\n\n— The ${APP_NAME} Team`;
+  return sendEmail({ to, subject: `New login to ${APP_NAME}`, html, text });
+}
+
 module.exports = {
   sendEmail,
   sendVerificationEmail,
   sendWelcomeEmail,
   sendGoogleWelcomeEmail,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendLoginNotificationEmail,
 };

@@ -40,5 +40,8 @@ const courseSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+// Compound index for owner scoped queries and recent sorting
+courseSchema.index({ userId: 1, createdAt: -1 });
+
 module.exports = mongoose.model("Course", courseSchema);
 

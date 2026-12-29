@@ -1,12 +1,12 @@
 import { useState, useEffect, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext, MAX_GUEST_COURSES } from '../context/AuthContext';
 import { API_BASE_URL } from '../utils/api';
 
 const Sidebar = () => {
   const [courses, setCourses] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, isGuest, guestCourseCount, setGuestCourseCount } = useContext(AuthContext);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -20,7 +20,11 @@ const Sidebar = () => {
         });
         if (res.ok) {
           const data = await res.json();
-          setCourses(data);
+          // API now returns a paginated object; extract the courses array
+          setCourses(data.courses || []);
+          if (isGuest && typeof data.guestCoursesGenerated === 'number') {
+            setGuestCourseCount(data.guestCoursesGenerated);
+          }
         } else if (res.status === 401) {
           logout();
           navigate('/login');
@@ -33,9 +37,9 @@ const Sidebar = () => {
     if (user?.token) {
       fetchCourses();
     }
-  }, [user, logout, navigate]);
+  }, [user, logout, navigate, isGuest, setGuestCourseCount]);
 
-  const filteredCourses = courses
+  const filteredCourses = (Array.isArray(courses) ? courses : [])
     .filter(course => 
       course.title.toLowerCase().includes(searchQuery.toLowerCase())
     )
@@ -112,13 +116,51 @@ const Sidebar = () => {
           )}
         </div>
 
+        {isGuest && (
+          <div style={{
+            margin: '0 0 0.75rem',
+            padding: '0.6rem 0.75rem',
+            borderRadius: 'var(--radius-sm)',
+            background: 'rgba(99, 102, 241, 0.12)',
+            border: '1px solid rgba(99, 102, 241, 0.3)',
+            fontSize: '0.8rem',
+            lineHeight: 1.4
+          }}>
+            <div style={{ fontWeight: '600', color: '#a5b4fc', marginBottom: '0.2rem' }}>
+              Guest Mode
+            </div>
+            <div style={{ color: 'var(--text-muted)' }}>
+              {Math.max(0, MAX_GUEST_COURSES - guestCourseCount)} of {MAX_GUEST_COURSES} courses left
+            </div>
+            <button
+              type="button"
+              onClick={() => { logout(); navigate('/signup'); }}
+              style={{
+                marginTop: '0.4rem',
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                color: '#818cf8',
+                cursor: 'pointer',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                textDecoration: 'underline'
+              }}
+            >
+              Sign up for unlimited access
+            </button>
+          </div>
+        )}
+
         <div className="sidebar-footer" onClick={handleLogout}>
           <div className="logo-circle" style={{ width: '28px', height: '28px', fontSize: '0.8rem' }}>
             {user?.name?.charAt(0).toUpperCase() || 'U'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>{user?.name}</span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Logout</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {isGuest ? 'Exit Guest Mode' : 'Logout'}
+            </span>
           </div>
         </div>
       </div>

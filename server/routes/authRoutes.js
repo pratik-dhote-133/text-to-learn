@@ -6,11 +6,13 @@ const {
   resendVerification,
   loginUser,
   googleAuth,
+  guestAuth,
   forgotPassword,
   resetPassword,
   getMe,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
+const { guestAuthLimiter } = require('../middleware/rateLimiter');
 
 // Registration & email verification
 router.post('/register',             registerUser);
@@ -20,6 +22,7 @@ router.post('/resend-verification',  resendVerification);
 // Login
 router.post('/login',  loginUser);
 router.post('/google', googleAuth);
+router.post('/guest',  guestAuthLimiter, guestAuth);
 
 // Password reset (two-step, token-based)
 router.post('/forgot-password',        forgotPassword);
